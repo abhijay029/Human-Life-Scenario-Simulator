@@ -31,3 +31,6 @@ Thumbs.db
 !.env.example
 **/.cache/
 *.zip
+
+#other files
+trial_run.ipynb
