@@ -5,15 +5,14 @@ Executes turn-by-turn observation and comprehensive conversation scorecards.
 from __future__ import annotations
 
 import logging
-import pathlib
-import time
 from typing import Optional, Literal, Any
 from pydantic import BaseModel, Field
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from langchain_core.output_parsers import JsonOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import Runnable, RunnableLambda
 
-from ..knowledge_limiter.llm_client import LLMClient
-from ..knowledge_limiter.config import settings
+from ..core.llm import get_observer
 from .constants import (
     DIMENSIONS,
     MAX_DELTA,
@@ -32,9 +31,6 @@ from .schemas import (
 from .math_utils import apply_dyad_deltas
 
 logger = logging.getLogger(__name__)
-
-_PROMPTS_DIR = pathlib.Path(__file__).parent / "prompts"
-
 
 class _ObserverTurnLLMOutput(BaseModel):
     sentiment: Literal["positive", "neutral", "negative"] = "neutral"
@@ -58,6 +54,51 @@ class _ScorecardLLMOutput(BaseModel):
     key_turning_points: list[str] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
     summary: str = ""
+
+# The parser instructions are part of the prompt, and the chain below owns the complete
+# prompt -> model -> JSON -> Pydantic-validation path.
+_turn_parser = JsonOutputParser(pydantic_object=_ObserverTurnLLMOutput)
+_scorecard_parser = JsonOutputParser(pydantic_object=_ScorecardLLMOutput)
+
+_turn_prompt = ChatPromptTemplate.from_messages([
+    ("system", """You are an expert socio-emotional behavioral observer analyzing a real-time conversation.
+Return only one valid JSON object. Do not use Markdown fences or commentary.
+
+Participants: {participants}
+Conversation summary: {rolling_summary}
+Recent dialogue:
+{recent_dialogue}
+
+Latest turn:
+Speaker: {speaker}
+Listeners: {listeners}
+Message: {message}
+
+Current directed relationship states:
+{current_dyads}
+
+Rules:
+- Classify sentiment as positive, neutral, or negative.
+- sentiment_score must be between -1.0 and 1.0.
+- Use 1 to 3 concise emotion labels.
+- Include directed dyad deltas for the latest turn. Each dimension delta must be between -10.0 and 10.0.
+- key_event and turning_point_reason should be null when there is no notable inflection point.
+
+{format_instructions}"""),
+]).partial(format_instructions=_turn_parser.get_format_instructions())
+
+_scorecard_prompt = ChatPromptTemplate.from_messages([
+    ("system", """You are an expert conversation evaluator performing post-simulation realism analysis.
+Return only one valid JSON object. Do not use Markdown fences or commentary.
+
+Scenario: {scenario_description}
+Participants: {participants}
+Dialogue:
+{dialogue}
+
+Score the conversation using the requested schema. Keep recommendations and turning points concise.
+{format_instructions}"""),
+]).partial(format_instructions=_scorecard_parser.get_format_instructions())
 
 
 class SessionState:
@@ -166,13 +207,57 @@ class ObserverService:
     Analyzes turn events, computes relational dyad deltas, and derives trajectories.
     """
 
-    def __init__(self, llm_client: Optional[LLMClient] = None) -> None:
-        self._llm = llm_client or LLMClient()
-        self._jinja_env = Environment(
-            loader=FileSystemLoader(str(_PROMPTS_DIR)),
-            autoescape=select_autoescape(enabled_extensions=()),
-        )
+    def __init__(self, llm_client: Optional[Any] = None) -> None:
+        # The Observer owns the observer model.  The optional argument remains
+        # available for dependency injection in tests and custom deployments.
+        self._llm = llm_client or get_observer()
         self._sessions: dict[str, SessionState] = {}
+
+    def _invoke_structured_chain(
+        self,
+        prompt: ChatPromptTemplate,
+        parser: JsonOutputParser,
+        output_schema: type[BaseModel],
+        values: dict[str, Any],
+    ) -> BaseModel:
+        """Invoke an LCEL prompt/model/parser chain.
+
+        The production path is a native LangChain runnable returned by
+        ``backend.core.llm.get_observer``. The compatibility branch keeps
+        existing lightweight injected test doubles compatible with the service
+        API without making the Observer depend on Knowledge Limiter code.
+        """
+        if not isinstance(self._llm, Runnable) and hasattr(self._llm, "complete_structured"):
+            return self._llm.complete_structured(
+                messages=[], output_schema=output_schema,
+                temperature=0.0,
+            )
+
+        chain = (
+            prompt
+            | self._llm
+            | RunnableLambda(
+                lambda response: self._log_model_output(
+                    response, output_schema.__name__
+                )
+            )
+            | parser
+            | RunnableLambda(output_schema.model_validate)
+        )
+        return chain.invoke(values)
+
+    @staticmethod
+    def _log_model_output(response: Any, output_name: str) -> Any:
+        """Log the raw model response before JSON parsing, without mutating it."""
+        content = getattr(response, "content", response)
+        metadata = getattr(response, "response_metadata", {})
+        logger.warning(
+            "Observer raw %s model response: content=%r metadata=%r",
+            output_name,
+            content,
+            metadata,
+        )
+        return response
 
     def get_or_create_session(
         self,
@@ -238,29 +323,34 @@ class ObserverService:
         recent_turns = session.turns[-OBSERVER_HISTORY_WINDOW:]
         current_dyads = list(session.dyads.values())
 
-        template = self._jinja_env.get_template("observer_turn.jinja2")
-        prompt = template.render(
-            participants=sorted(list(session.participants)),
-            rolling_summary=session.rolling_summary,
-            recent_turns=recent_turns,
-            current_turn=event,
-            current_dyads=current_dyads,
-        )
-
-        messages = [
-            {"role": "system", "content": "You are an expert socio-emotional behavioral observer analyzing real-time dialogues."},
-            {"role": "user", "content": prompt},
-        ]
+        recent_dialogue = "\n".join(
+            f"{turn.speaker}: {turn.message}" for turn in recent_turns
+        ) or "(Beginning of conversation)"
+        dyad_text = "\n".join(
+            f"- {dyad.from_party} -> {dyad.to_party}: "
+            f"Trust={dyad.trust}, Rapport={dyad.rapport}, Tension={dyad.tension}, "
+            f"Respect={dyad.respect}, PowerBalance={dyad.power_balance}"
+            for dyad in current_dyads
+        ) or "(No relationship state established yet)"
+        prompt_values = {
+            "participants": ", ".join(sorted(session.participants)),
+            "rolling_summary": session.rolling_summary or "(Beginning of conversation)",
+            "recent_dialogue": recent_dialogue,
+            "speaker": event.speaker,
+            "listeners": ", ".join(event.listeners) if event.listeners else "All participants",
+            "message": event.message,
+            "current_dyads": dyad_text,
+        }
 
         # LLM call with 1 retry, temperature 0.0
         parsed_llm: Optional[_ObserverTurnLLMOutput] = None
         for attempt in range(2):
             try:
-                parsed_llm = self._llm.complete_structured(
-                    messages=messages,
+                parsed_llm = self._invoke_structured_chain(
+                    prompt=_turn_prompt,
+                    parser=_turn_parser,
                     output_schema=_ObserverTurnLLMOutput,
-                    model=settings.FAST_MODEL,
-                    temperature=0.0,
+                    values=prompt_values,
                 )
                 break
             except Exception as exc:
@@ -359,12 +449,15 @@ class ObserverService:
                 f"Summarize the relationship dynamic and current topic of this ongoing conversation in 2 concise sentences:\n\n"
                 f"{recent_turns_text}\n\nSummary:"
             )
-            summary = self._llm.complete(
-                [{"role": "user", "content": prompt}],
-                model=settings.FAST_MODEL,
-                temperature=0.0,
-            )
-            session.rolling_summary = summary.strip()
+            if not isinstance(self._llm, Runnable) and hasattr(self._llm, "complete"):
+                summary = self._llm.complete(
+                    [{"role": "user", "content": prompt}],
+                    temperature=0.0,
+                )
+            else:
+                response = self._llm.invoke([{"role": "user", "content": prompt}])
+                summary = response.content
+            session.rolling_summary = str(summary).strip()
         except Exception as exc:
             logger.warning("Rolling summary update failed for session %s: %s", session.session_id, exc)
 
@@ -379,27 +472,25 @@ class ObserverService:
                 summary="Session not found",
             )
 
-        template = self._jinja_env.get_template("observer_scorecard.jinja2")
-        prompt = template.render(
-            scenario_description=session.scenario_description,
-            participants=sorted(list(session.participants)),
-            dialogue=session.turns,
-        )
-
-        messages = [
-            {"role": "system", "content": "You are an expert conversation evaluator performing post-simulation realism analysis."},
-            {"role": "user", "content": prompt},
-        ]
+        dialogue = "\n".join(
+            f"Turn {turn.turn_index} — {turn.speaker}: {turn.message}"
+            for turn in session.turns
+        ) or "(No dialogue recorded)"
+        prompt_values = {
+            "scenario_description": session.scenario_description or "(Not provided)",
+            "participants": ", ".join(sorted(session.participants)),
+            "dialogue": dialogue,
+        }
 
         # LLM completion with fallback
         parsed: Optional[_ScorecardLLMOutput] = None
         for attempt in range(2):
             try:
-                parsed = self._llm.complete_structured(
-                    messages=messages,
+                parsed = self._invoke_structured_chain(
+                    prompt=_scorecard_prompt,
+                    parser=_scorecard_parser,
                     output_schema=_ScorecardLLMOutput,
-                    model=settings.FAST_MODEL,
-                    temperature=0.0,
+                    values=prompt_values,
                 )
                 break
             except Exception as exc:

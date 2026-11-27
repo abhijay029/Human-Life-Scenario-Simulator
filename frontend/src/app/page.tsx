@@ -338,7 +338,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-border mt-16 py-6 px-4">
         <p className="text-center text-[10px] font-mono text-text-dim tracking-wider leading-relaxed">
-          HUMAN LIFE SCENARIO SIMULATOR · Abhijay Tambe · Himanshu Khobragade · Arpit Deshmukh · Guide: Prof. Harshita Patil
+          HUMAN LIFE SCENARIO SIMULATOR
         </p>
       </footer>
     </div>
