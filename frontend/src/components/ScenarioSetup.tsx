@@ -89,7 +89,7 @@ export default function ScenarioSetup({
         value={scenario}
         onChange={onScenarioChange}
         rows={3}
-        placeholder="Arjun has just told his father Rahul that he wants to drop his engineering career and pursue music full time after graduation…"
+        placeholder="Two childhood friends meet after several years at a small cafe…"
       />
 
       {/* Simulation Mode */}
@@ -146,7 +146,7 @@ export default function ScenarioSetup({
           value={decisionPoint}
           onChange={onDecisionPointChange}
           rows={2}
-          placeholder="Arjun decides to be fully honest and reveals he already has a music production deal…"
+          placeholder="Maya decides to accept the overseas job offer and move abroad…"
         />
       ) : (
         <div className="space-y-3">

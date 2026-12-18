@@ -1,61 +1,9 @@
 [
   {
     "scenario_index": 1,
-    "scenario_description": "A 35-year-old single mother and her 28-year-old estranged brother reunite after a decade of silence when she shows up at his doorstep with their ailing grandmother, who needs urgent medical care.",
-    "persona_a": {
-      "name": "Maria Rodriguez",
-      "age": 35,
-      "occupation": "Registered Nurse",
-      "personality_traits": [
-        "resilient",
-        "loyal",
-        "guilt-ridden",
-        "pragmatic"
-      ],
-      "values": [
-        "family first",
-        "self-sacrifice",
-        "honesty"
-      ],
-      "communication_style": "direct but softened by hesitation",
-      "emotional_triggers": [
-        "abandonment",
-        "unmet expectations",
-        "health crises"
-      ],
-      "background": "Maria left home at 19 to escape an abusive father and raised her younger siblings alone. She never told her brother, Carlos, about their grandmother’s declining health, fearing he’d judge her for not handling it sooner.",
-      "goals": [
-        "secure her grandmother’s care without losing her brother’s respect",
-        "force Carlos to confront his avoidance of family responsibility"
-      ]
-    },
-    "persona_b": {
-      "name": "Carlos Rodriguez",
-      "age": 28,
-      "occupation": "Freelance Graphic Designer",
-      "personality_traits": [
-        "avoidant",
-        "creative",
-        "self-centered",
-        "guilt-prone"
-      ],
-      "values": [
-        "artistic freedom",
-        "personal boundaries",
-        "self-preservation"
-      ],
-      "communication_style": "defensive with passive-aggressive undertones",
-      "emotional_triggers": [
-        "emotional demands",
-        "feeling trapped",
-        "betrayal of trust"
-      ],
-      "background": "Carlos fled to the city after a fight with their father and cut ties with Maria to avoid ‘burdens.’ He’s built a life around his work, avoiding anything that resembles responsibility or family drama.",
-      "goals": [
-        "avoid emotional confrontation at all costs",
-        "protect his fragile self-image by not admitting he failed his family"
-      ]
-    },
+    "scenario_description": "description fo the scenario.",
+    "persona_a": "description describing the personality traits, values, communicaiton style, emotional triggers, background and goals",
+    "persona_b": "description describing the personality traits, values, communicaiton style, emotional triggers, background and goals",
     "branches": [
       "\"Carlos, I need you to help me get Grandma to the hospital *now*—she’s not got time for your excuses, and I’m not asking. You’re her grandson, and that’s what you do.\"",
       "\"Oh, hey—surprise! Turns out I *did* think of you when I needed a ride to the ER. Guess I should’ve called first… but here we are. Let’s go.\"",

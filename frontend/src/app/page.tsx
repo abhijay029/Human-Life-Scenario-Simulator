@@ -68,28 +68,28 @@ function StepBar({ current }: { current: string }) {
 
 const DEFAULT_PERSONAS: PersonaSchema[] = [
   {
-    name: 'Rahul Sharma',
-    age: 45,
-    occupation: 'Senior Manager at a private firm',
-    personality_traits: ['authoritative', 'traditional', 'protective', 'stubborn'],
-    values: ['family honour', 'financial stability', 'respect for elders'],
-    communication_style: 'direct and assertive, sometimes dismissive',
-    emotional_triggers: ['feeling disrespected', 'loss of control', 'public embarrassment'],
+    name: 'Maya',
+    age: 27,
+    occupation: 'Graphic Designer',
+    personality_traits: ['adventurous', 'optimistic', 'enthusiastic', 'independent'],
+    values: ['personal growth', 'independence', 'friendship'],
+    communication_style: 'energetic, quick-moving, and humorous when emotional',
+    emotional_triggers: ['being made to feel selfish', 'feeling pressured to stay'],
     background:
-      'Rahul grew up in a middle-class family in Nagpur. He worked hard to reach his position and believes discipline and sacrifice are the keys to success.',
-    goals: ['ensure his child makes a safe career choice', 'maintain family harmony on his terms'],
+      'Maya has always wanted to explore the world. She recently received an exciting graphic design job offer overseas and wants to share the news with Rohan while feeling genuinely supported.',
+    goals: ['pursue the overseas opportunity', 'preserve her friendship with Rohan across the distance'],
   },
   {
-    name: 'Arjun Sharma',
-    age: 21,
-    occupation: 'Final year engineering student',
-    personality_traits: ['passionate', 'idealistic', 'conflict-averse', 'creative'],
-    values: ['self-expression', 'following his passion', 'independence'],
-    communication_style: 'hesitant but earnest, avoids direct confrontation',
-    emotional_triggers: ['being dismissed', 'feeling unheard', 'comparisons to others'],
+    name: 'Rohan',
+    age: 27,
+    occupation: 'Schoolteacher',
+    personality_traits: ['thoughtful', 'dependable', 'organized', 'loyal'],
+    values: ['loyalty', 'shared experiences', 'long-lasting relationships'],
+    communication_style: 'calm and thoughtful, with sarcasm when neglected',
+    emotional_triggers: ['sudden changes', 'being treated as an afterthought', 'broken promises'],
     background:
-      "Arjun has always loved music and secretly produces tracks. He is about to graduate and wants to pursue music full time, but fears his father's reaction deeply.",
-    goals: ['convince his father to support his music career', 'avoid a major family conflict'],
+      'Rohan prefers familiar surroundings and has secretly planned a weekend trip for the two friends. He wants Maya to understand how much their friendship means to him while finding a way to remain close.',
+    goals: ['express how much the friendship matters', 'find a realistic way to stay close after Maya moves'],
   },
 ]
 
@@ -101,15 +101,15 @@ export default function Home() {
   const [knowledgeConfig, setKnowledgeConfig] = useState<KnowledgeConfig | undefined>()
   const [mode, setMode] = useState<SimMode>('single')
   const [scenario, setScenario] = useState(
-    'Arjun has just told his father Rahul that he wants to drop his engineering career and pursue music full time after graduation.'
+    'Two childhood friends meet after several years at a small cafe. Maya has received an opportunity to move abroad for a dream job, while Rohan has secretly planned a weekend trip for them. They discuss their friendship, excitement about the future, and the difficulty of accepting that their lives may soon take different directions.'
   )
   const [decisionPoint, setDecisionPoint] = useState(
-    'Arjun decides to be honest and direct: he tells Rahul he has already been offered a music production deal worth ₹3 lakh.'
+    'Maya decides to accept the overseas job offer and move abroad, even though it means leaving Rohan and their familiar friendship behind.'
   )
   const [decisionBranches, setDecisionBranches] = useState<string[]>([
-    'Arjun is fully honest: he reveals he already has a music production deal worth ₹3 lakh.',
-    "Arjun is evasive: he says he 'just wants to explore options' without committing to anything.",
-    'Arjun brings a mediator: he asks his mother to be present and starts the conversation gently.',
+    'Maya decides to accept the overseas job offer and move abroad, even though it means leaving Rohan and their familiar friendship behind.',
+    'Maya decides to postpone accepting the offer until she has discussed the move with Rohan and considered how it will affect their friendship.',
+    'Maya decides to prioritize her friendship before leaving: she asks Rohan to take the planned weekend trip together and make it a meaningful farewell experience.',
   ])
   const [maxTurns, setMaxTurns] = useState(4)
   const [tone, setTone] = useState<Tone>('discussion')

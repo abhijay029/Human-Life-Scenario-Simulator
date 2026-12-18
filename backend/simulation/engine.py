@@ -60,6 +60,7 @@ speak_prompt = ChatPromptTemplate.from_messages([
      "Traits: {traits}.\n"
      "Values: {values}.\n"
      "Triggered by: {triggers}.\n"
+     "Other participants: {participants}. Do not address, introduce, or refer to anyone outside these participants.\n"
      "Memory: {memory}\n"
      "Situation: {scenario}\n"
      "Decision: {decision_point}\n"
@@ -74,6 +75,7 @@ bid_prompt = ChatPromptTemplate.from_messages([
      "Traits: {traits}.\n"
      "Values: {values}.\n"
      "Triggered by: {triggers}.\n"
+     "Other participants: {participants}. Do not address, introduce, or refer to anyone outside these participants.\n"
      "Situation: {scenario}\n"
      "Decision: {decision_point}\n"
      "You are in a live group conversation and do NOT have to speak. Rate how strongly you "
@@ -117,14 +119,23 @@ def is_addressed(persona_name: str, message: str) -> bool:
     return False
 
 
+def infer_action_subject(decision_point: str, personas: dict[str, "PersonaAgent"]) -> Optional[str]:
+    """Return the persona whose branch action is already taken."""
+    for name in personas:
+        if is_addressed(name, decision_point):
+            return name
+    return None
+
+
 # ── Persona agent ─────────────────────────────────────────────────────────────
 class PersonaAgent:
     """One agent per persona. Owns the persona's profile and its vector memory
     (created once, not rebuilt every turn). The shared dialogue_log stays the single
     source of truth for the conversation; each agent builds its own view from it."""
 
-    def __init__(self, persona: Persona):
+    def __init__(self, persona: Persona, participant_names: list[str] | None = None):
         self.persona = persona
+        self.participant_names = participant_names or [persona.name]
         self.memory = PersonaMemory(persona.name)
 
     def _profile_vars(self, scenario: str, decision_point: str) -> dict:
@@ -136,6 +147,7 @@ class PersonaAgent:
             "traits": ", ".join(p.personality_traits[:3]),
             "values": ", ".join(p.values[:2]),
             "triggers": ", ".join(p.emotional_triggers[:2]),
+            "participants": ", ".join(self.participant_names),
             "scenario": scenario[:200],
             "decision_point": decision_point[:150],
         }
@@ -195,7 +207,8 @@ class PersonaAgent:
 
 def build_agents(personas: list[Persona]) -> dict[str, PersonaAgent]:
     """{persona_name: persona_agent}"""
-    return {p.name: PersonaAgent(p) for p in personas}
+    participant_names = [p.name for p in personas]
+    return {p.name: PersonaAgent(p, participant_names) for p in personas}
 
 
 # ── Scoring ───────────────────────────────────────────────────────────────────
@@ -226,6 +239,14 @@ def build_simulation_graph(agents: dict[str, PersonaAgent], on_event=None):
         candidates = [name for name in agents if name != state["last_speaker"]]
         if not candidates:
             return {"next_speaker": None}
+
+        # A branch such as "Maya decides to move abroad" describes an action
+        # that happened before the conversation. Let another persona react to
+        # it instead of making Maya repeat the action as her opening line.
+        if not log:
+            action_subject = infer_action_subject(state["decision_point"], agents)
+            if action_subject in candidates and len(candidates) > 1:
+                return {"next_speaker": next(name for name in candidates if name != action_subject)}
 
         # Parallel bids via the framework's batch(); max_concurrency caps simultaneous calls
         bid_list = RunnableLambda(
