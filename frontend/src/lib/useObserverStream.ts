@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import type { ObserverSSEState, ConversationScorecard } from '@/lib/types'
 import { openObserverStream } from '@/lib/observerApi'
 
-const BASE = 'http://localhost:8000'
+const BASE = '/api'
 
 const INITIAL_STATE: ObserverSSEState = {
   scorecard: null,

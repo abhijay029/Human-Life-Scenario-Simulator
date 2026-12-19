@@ -7,7 +7,7 @@ import type {
 } from './types'
 
 // Call FastAPI directly — bypasses Next.js proxy timeout issues
-const BASE = 'http://localhost:8000'
+const BASE = '/api'
 
 // 15 minutes — enough for multiverse with retries and Observer pauses
 const TIMEOUT_MS = 15 * 60 * 1000

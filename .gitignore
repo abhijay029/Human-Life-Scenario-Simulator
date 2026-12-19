@@ -35,3 +35,4 @@ Thumbs.db
 #other files
 trial_run.ipynb
 testing/test_scenarios.json
+requirements-local.txt

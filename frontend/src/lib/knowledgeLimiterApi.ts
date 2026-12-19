@@ -53,7 +53,7 @@ export interface KnowledgeConfig {
   expert_briefs?: Record<string, KLBriefFact[]> // domain -> facts, gated by level at chat time
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+const API_BASE = '/api'
 
 export async function generateKLTopics(params: {
   scenario_description: string

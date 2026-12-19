@@ -1,7 +1,7 @@
 // Observer Agent API client
 // Connects to FastAPI /observer/* endpoints
 
-const BASE = 'http://localhost:8000'
+const BASE = '/api'
 
 export async function createObserverSession(
   sessionId: string,
