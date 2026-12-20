@@ -1,0 +1,115 @@
+services:
+
+  # -----------------------------------------------
+  # FreeLLM Router
+  # -----------------------------------------------
+  freellm-router:
+    build:
+      context: https://github.com/nejib1/Free-LLM.git
+    image: free-llm:latest
+    restart: unless-stopped
+    expose:
+      - "4000"
+    volumes:
+      - free_llm_data:/data
+    networks:
+      - hlss-network
+
+
+  # -----------------------------------------------
+  # FastAPI Backend
+  # -----------------------------------------------
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: hlss-backend:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      FREELLM_BASE_URL: http://freellm-router:4000/v1
+      HF_HOME: /app/.cache/huggingface
+    volumes:
+      - chroma_data:/app/chroma_store
+      - app_cache:/app/.cache
+    expose:
+      - "8000"
+    depends_on:
+      - freellm-router
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - hlss-network
+
+
+  # -----------------------------------------------
+  # Next.js Frontend
+  # -----------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+    image: hlss-frontend:latest
+    restart: unless-stopped
+    expose:
+      - "3000"
+    networks:
+      - hlss-network
+
+
+  # -----------------------------------------------
+  # Caddy Reverse Proxy
+  # -----------------------------------------------
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    networks:
+      - hlss-network
+
+
+# -----------------------------------------------
+# Persistent storage
+# -----------------------------------------------
+volumes:
+  chroma_data:
+    name: hlss_chroma_data
+
+  app_cache:
+    name: hlss_app_cache
+
+  free_llm_data:
+    name: hlss_free_llm_data
+
+  caddy_data:
+    name: hlss_caddy_data
+
+  caddy_config:
+    name: hlss_caddy_config
+
+
+# -----------------------------------------------
+# Internal network
+# -----------------------------------------------
+networks:
+  hlss-network:
+    driver: bridge
